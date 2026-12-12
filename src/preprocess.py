@@ -1,41 +1,132 @@
+
 from pathlib import Path
+
 import pandas as pd
 
-# Find the main project folder (the one that contains "data" and "src")
+
 ROOT = Path(__file__).resolve().parent.parent
+DATA_PATH = ROOT / "data" / "adult.csv"
+OUTPUT_PATH = ROOT / "dist" / "adult_preprocessed.csv"
 
-# Load the dataset
-# skipinitialspace=True removes extra spaces after commas
-df = pd.read_csv(ROOT / "data" / "adult.csv", skipinitialspace=True)
+RARE_COUNTRY_THRESHOLD = 40
 
-# In this dataset, missing values are written as "?"
-# We change them to real missing values (NaN) so pandas can find them
-df = df.replace("?", pd.NA)
 
-# Fill missing values with the mode (the most common value)
-# We only do this for text (categorical) columns
-cat_cols = df.select_dtypes(exclude="number").columns
-for col in cat_cols:
-    if df[col].isna().any():                # does this column have missing values?
-        mode_value = df[col].mode()[0]      # find the most common value
-        df[col] = df[col].fillna(mode_value)  # fill the gaps with it
-        print(f"{col}: filled with mode '{mode_value}'")
+def load_dataset():
+    """Load the raw dataset and validate required columns."""
+    if not DATA_PATH.exists():
+        raise FileNotFoundError(
+            f"Dataset not found: {DATA_PATH}"
+        )
 
-# Count how many times each country appears
-country_counts = df["native-country"].value_counts()
+    df = pd.read_csv(DATA_PATH, skipinitialspace=True)
 
-# Find countries that appear fewer than 40 times
-rare = country_counts[country_counts < 40].index
+    required_columns = ["native-country"]
+    missing_columns = [
+        col for col in required_columns if col not in df.columns
+    ]
 
-# Replace all those rare countries with one new value: "Others"
-df["native-country"] = df["native-country"].replace(list(rare), "Others")
+    if missing_columns:
+        raise ValueError(
+            f"Missing required columns: {missing_columns}"
+        )
 
-# Show how many different countries are left
-print("\nUnique native-country values after merging:",
-      df["native-country"].nunique())
+    return df
 
-# Save the cleaned data to dist/adult_preprocessed.csv
-out_dir = ROOT / "dist"
-out_dir.mkdir(exist_ok=True)   # create the "dist" folder if it doesn't exist
-df.to_csv(out_dir / "adult_preprocessed.csv", index=False)
-print("Saved to dist/adult_preprocessed.csv")
+
+def handle_missing_values(df):
+    """Replace '?' with missing values and fill categorical columns with mode."""
+    df = df.replace("?", pd.NA)
+
+    missing_before = df.isna().sum().sum()
+
+    print("\nMissing values before preprocessing:")
+    print(df.isna().sum()[df.isna().sum() > 0])
+
+    categorical_columns = df.select_dtypes(
+        exclude="number"
+    ).columns
+
+    print("\nFilling missing categorical values:")
+
+    for col in categorical_columns:
+        missing_count = df[col].isna().sum()
+
+        if missing_count > 0:
+            mode_values = df[col].mode()
+
+            if mode_values.empty:
+                print(f"{col}: skipped (no available mode)")
+                continue
+
+            mode_value = mode_values[0]
+            df[col] = df[col].fillna(mode_value)
+
+            print(
+                f"{col}: filled {missing_count} values "
+                f"with mode '{mode_value}'"
+            )
+
+    missing_after = df.isna().sum().sum()
+
+    print(f"\nTotal missing values before: {missing_before}")
+    print(f"Total missing values after: {missing_after}")
+
+    return df
+
+
+def group_rare_countries(df):
+    """Group countries with fewer than 40 records into 'Others'."""
+    country_counts = df["native-country"].value_counts()
+
+    rare_countries = country_counts[
+        country_counts < RARE_COUNTRY_THRESHOLD
+    ].index
+
+    rare_count = len(rare_countries)
+    affected_rows = df["native-country"].isin(rare_countries).sum()
+
+    df["native-country"] = df["native-country"].replace(
+        list(rare_countries),
+        "Others"
+    )
+
+    print("\nRare country grouping:")
+    print(f"Rare countries merged: {rare_count}")
+    print(f"Rows affected: {affected_rows}")
+    print(
+        "Unique countries after grouping:",
+        df["native-country"].nunique()
+    )
+
+    return df
+
+
+def save_dataset(df):
+    """Save the preprocessed dataset."""
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    df.to_csv(OUTPUT_PATH, index=False)
+
+    print(f"\nProcessed dataset saved to: {OUTPUT_PATH}")
+
+
+def main():
+    """Run the complete preprocessing pipeline."""
+    print("=" * 55)
+    print("ADULT CENSUS INCOME - DATA PREPROCESSING")
+    print("=" * 55)
+
+    df = load_dataset()
+
+    print(f"\nOriginal dataset shape: {df.shape}")
+
+    df = handle_missing_values(df)
+    df = group_rare_countries(df)
+
+    save_dataset(df)
+
+    print("\nPreprocessing completed successfully.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,57 +1,159 @@
+
 from pathlib import Path
+
 import pandas as pd
 import matplotlib.pyplot as plt
 
-# Find the main project folder (the one that contains "data" and "src")
+
 ROOT = Path(__file__).resolve().parent.parent
+DATA_PATH = ROOT / "data" / "adult.csv"
+FIGURES_DIR = ROOT / "outputs" / "figures"
 
-# Load the dataset
-# skipinitialspace=True removes extra spaces after commas
-df = pd.read_csv(ROOT / "data" / "adult.csv", skipinitialspace=True)
 
-# Step 1: Find the numerical columns (columns with numbers)
-numeric_cols = df.select_dtypes(include="number").columns.tolist()
-print("1) Numerical attributes:", numeric_cols)
+def load_dataset():
+    """Load the Adult Census Income dataset."""
+    if not DATA_PATH.exists():
+        raise FileNotFoundError(
+            f"Dataset not found: {DATA_PATH}"
+        )
 
-# Step 2: Count how many different values each column has
-print("\n2) Unique values per attribute:")
-print(df.nunique())
+    df = pd.read_csv(DATA_PATH, skipinitialspace=True)
 
-# Step 3: Show all the different values in the "workclass" column
-print("\n3) Unique values of workclass:")
-print(df["workclass"].unique())
+    required_columns = ["workclass", "native-country"]
+    missing_columns = [
+        col for col in required_columns if col not in df.columns
+    ]
 
-# Step 4: Find missing values
-# In this dataset, missing values are written as "?"
-# We change "?" to real missing values (NaN) so pandas can count them
-df_na = df.replace("?", pd.NA)
-missing = df_na.isna().sum()       # count missing values in each column
-missing = missing[missing > 0]     # keep only columns that have missing values
-print("\n4) Attributes with missing values (count):")
-print(missing)
+    if missing_columns:
+        raise ValueError(
+            f"Missing required columns: {missing_columns}"
+        )
 
-# Step 5: Percentage of people born in the United States
-# (df["native-country"] == "United-States") gives True/False for each person
-# .mean() of True/False gives the fraction of True, then we multiply by 100
-us_pct = (df["native-country"] == "United-States").mean() * 100
-print(f"\n5) Percentage natively from the US: {us_pct:.2f}%")
+    return df
 
-# Step 6: Bar plot of native countries (without the United States)
-# Remove US rows, then count how many people come from each country
-# value_counts() already sorts from biggest to smallest
-counts = (
-    df.loc[df["native-country"] != "United-States", "native-country"]
-    .value_counts()
-)
-# "?" means missing, not a real country, so we remove it from the plot
-counts = counts.drop("?", errors="ignore")
 
-# Draw the plot
-plt.figure(figsize=(12, 6))
-counts.plot(kind="bar")
-plt.title("Number of Individuals by Native Country (excluding United-States)")
-plt.xlabel("Native country")
-plt.ylabel("Number of individuals")
-plt.xticks(rotation=90)   # turn country names so they don't overlap
-plt.tight_layout()        # make everything fit in the window
-plt.show()                # open the plot window
+def analyze_numeric_columns(df):
+    """Display numerical attributes."""
+    numeric_cols = df.select_dtypes(include="number").columns.tolist()
+
+    print("\n1) Numerical attributes:")
+    print(numeric_cols)
+
+
+def analyze_unique_values(df):
+    """Display the number of unique values in each attribute."""
+    print("\n2) Unique values per attribute:")
+    print(df.nunique())
+
+
+def analyze_workclass(df):
+    """Display unique workclass values."""
+    print("\n3) Unique values of workclass:")
+    print(df["workclass"].unique())
+
+
+def analyze_missing_values(df):
+    """Display missing value counts and percentages."""
+    df_na = df.replace("?", pd.NA)
+
+    missing_count = df_na.isna().sum()
+    missing_count = missing_count[missing_count > 0]
+
+    missing_percentage = (
+        df_na.isna().mean() * 100
+    ).loc[missing_count.index]
+
+    missing_summary = pd.DataFrame({
+        "Missing Count": missing_count,
+        "Missing Percentage": missing_percentage.round(2)
+    })
+
+    print("\n4) Missing values:")
+    if missing_summary.empty:
+        print("No missing values found.")
+    else:
+        print(missing_summary)
+
+
+def analyze_us_population(df):
+    """Calculate the percentage of individuals from the United States."""
+    us_percentage = (
+        (df["native-country"] == "United-States").mean() * 100
+    )
+
+    print(
+        f"\n5) Percentage natively from the US: "
+        f"{us_percentage:.2f}%"
+    )
+
+
+def plot_native_countries(df):
+    """Plot individuals by native country, excluding the United States."""
+    counts = (
+        df.loc[
+            df["native-country"] != "United-States",
+            "native-country"
+        ]
+        .replace("?", pd.NA)
+        .dropna()
+        .value_counts()
+        .sort_values(ascending=False)
+    )
+
+    if counts.empty:
+        print("\n6) No country data available for plotting.")
+        return
+
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    plt.figure(figsize=(14, 7))
+
+    counts.plot(
+        kind="bar",
+        color="steelblue",
+        edgecolor="black",
+        linewidth=0.5
+    )
+
+    plt.title(
+        "Number of Individuals by Native Country",
+        fontsize=14,
+        fontweight="bold"
+    )
+    plt.xlabel("Native Country", fontsize=11)
+    plt.ylabel("Number of Individuals", fontsize=11)
+    plt.xticks(rotation=45, ha="right")
+    plt.grid(axis="y", linestyle="--", alpha=0.4)
+    plt.tight_layout()
+
+    output_path = FIGURES_DIR / "native_country_distribution.png"
+    plt.savefig(output_path, dpi=300, bbox_inches="tight")
+
+    print(f"\n6) Chart saved to: {output_path}")
+
+    plt.show()
+    plt.close()
+
+
+def main():
+    """Run all exploratory data analysis steps."""
+    print("=" * 55)
+    print("ADULT CENSUS INCOME - EXPLORATORY DATA ANALYSIS")
+    print("=" * 55)
+
+    df = load_dataset()
+
+    print(f"\nDataset shape: {df.shape[0]} rows, {df.shape[1]} columns")
+
+    analyze_numeric_columns(df)
+    analyze_unique_values(df)
+    analyze_workclass(df)
+    analyze_missing_values(df)
+    analyze_us_population(df)
+    plot_native_countries(df)
+
+    print("\nExploratory data analysis completed successfully.")
+
+
+if __name__ == "__main__":
+    main()
