@@ -1,8 +1,16 @@
 # Adult Census Income Analysis
 
-\<p align="center">   \<strong>Exploratory Data Analysis · Data Preprocessing · Interactive Visualization\</strong> \</p>
+<p align="center">
+  <strong>Exploratory Data Analysis · Data Preprocessing · Interactive Visualization</strong>
+</p>
 
-\<p align="center">   \<img src="[https://img.shields.io/badge/Python-3.14-blue?logo=python&logoColor=white](https://img.shields.io/badge/Python-3.14-blue?logo=python\&logoColor=white)" alt="Python">   \<img src="[https://img.shields.io/badge/Pandas-Data%20Analysis-150458?logo=pandas](https://img.shields.io/badge/Pandas-Data%20Analysis-150458?logo=pandas)" alt="Pandas">   \<img src="[https://img.shields.io/badge/Plotly-Interactive%20Charts-3F4F75?logo=plotly](https://img.shields.io/badge/Plotly-Interactive%20Charts-3F4F75?logo=plotly)" alt="Plotly">   \<img src="[https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit)" alt="Streamlit">   \<img src="[https://img.shields.io/badge/Tests-Pytest-0A9EDC?logo=pytest](https://img.shields.io/badge/Tests-Pytest-0A9EDC?logo=pytest)" alt="Pytest"> \</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.14-blue?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Pandas-Data%20Analysis-150458?logo=pandas" alt="Pandas">
+  <img src="https://img.shields.io/badge/Plotly-Interactive%20Charts-3F4F75?logo=plotly" alt="Plotly">
+  <img src="https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit" alt="Streamlit">
+  <img src="https://img.shields.io/badge/Tests-Pytest-0A9EDC?logo=pytest" alt="Pytest">
+</p>
 
 ## Overview
 
