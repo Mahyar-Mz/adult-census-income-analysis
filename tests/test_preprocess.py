@@ -35,3 +35,14 @@ def test_group_rare_countries():
     assert (result["native-country"] == "Others").sum() == 3
     assert "Peru" not in result["native-country"].values
     assert "Canada" in result["native-country"].values
+
+
+def test_numeric_missing_values():
+    df = pd.DataFrame({
+        "age": [20, "?", 40]
+    })
+
+    result = handle_missing_values(df)
+
+    assert result.isna().sum().sum() == 0
+    assert result["age"].iloc[1] == 30

@@ -11,6 +11,7 @@ OUTPUT_PATH = ROOT / "dist" / "adult_preprocessed.csv"
 RARE_COUNTRY_THRESHOLD = 40
 
 
+
 def load_dataset():
     """Load the raw dataset and validate required columns."""
     if not DATA_PATH.exists():
@@ -20,7 +21,11 @@ def load_dataset():
 
     df = pd.read_csv(DATA_PATH, skipinitialspace=True)
 
-    required_columns = ["native-country"]
+    if df.empty:
+        raise ValueError("The dataset is empty.")
+
+    required_columns = ["native-country", "income"]
+
     missing_columns = [
         col for col in required_columns if col not in df.columns
     ]
@@ -30,12 +35,28 @@ def load_dataset():
             f"Missing required columns: {missing_columns}"
         )
 
+    print(f"Dataset loaded successfully: {df.shape[0]} rows, "
+          f"{df.shape[1]} columns")
+
     return df
 
 
+
 def handle_missing_values(df):
-    """Replace '?' with missing values and fill categorical columns with mode."""
+    """Replace missing values using mode for categorical and median for numerical columns."""
+    df = df.copy()
     df = df.replace("?", pd.NA)
+
+    # Detect numeric columns that were loaded as strings
+    for col in df.columns:
+        if df[col].dtype == "object":
+            converted = pd.to_numeric(df[col], errors="coerce")
+
+            if converted.notna().sum() > 0:
+                non_missing = df[col].notna().sum()
+
+                if converted.notna().sum() == non_missing:
+                    df[col] = converted
 
     missing_before = df.isna().sum().sum()
 
@@ -43,7 +64,11 @@ def handle_missing_values(df):
     print(df.isna().sum()[df.isna().sum() > 0])
 
     categorical_columns = df.select_dtypes(
-        exclude="number"
+        include=["object", "category", "string"]
+    ).columns
+
+    numerical_columns = df.select_dtypes(
+        include="number"
     ).columns
 
     print("\nFilling missing categorical values:")
@@ -55,8 +80,9 @@ def handle_missing_values(df):
             mode_values = df[col].mode()
 
             if mode_values.empty:
-                print(f"{col}: skipped (no available mode)")
-                continue
+                raise ValueError(
+                    f"Cannot fill '{col}': no available mode."
+                )
 
             mode_value = mode_values[0]
             df[col] = df[col].fillna(mode_value)
@@ -66,6 +92,26 @@ def handle_missing_values(df):
                 f"with mode '{mode_value}'"
             )
 
+    print("\nFilling missing numerical values:")
+
+    for col in numerical_columns:
+        missing_count = df[col].isna().sum()
+
+        if missing_count > 0:
+            median_value = df[col].median()
+
+            if pd.isna(median_value):
+                raise ValueError(
+                    f"Cannot fill '{col}': no available median."
+                )
+
+            df[col] = df[col].fillna(median_value)
+
+            print(
+                f"{col}: filled {missing_count} values "
+                f"with median '{median_value}'"
+            )
+
     missing_after = df.isna().sum().sum()
 
     print(f"\nTotal missing values before: {missing_before}")
@@ -73,9 +119,15 @@ def handle_missing_values(df):
 
     return df
 
-
 def group_rare_countries(df):
-    """Group countries with fewer than 40 records into 'Others'."""
+    """Group countries with fewer than the configured threshold into 'Others'."""
+    df = df.copy()
+
+    if "native-country" not in df.columns:
+        raise ValueError(
+            "Required column 'native-country' not found."
+        )
+
     country_counts = df["native-country"].value_counts()
 
     rare_countries = country_counts[
@@ -91,6 +143,7 @@ def group_rare_countries(df):
     )
 
     print("\nRare country grouping:")
+    print(f"Frequency threshold: {RARE_COUNTRY_THRESHOLD}")
     print(f"Rare countries merged: {rare_count}")
     print(f"Rows affected: {affected_rows}")
     print(
@@ -101,15 +154,26 @@ def group_rare_countries(df):
     return df
 
 
+
 def save_dataset(df):
-    """Save the preprocessed dataset."""
+    """Validate and save the preprocessed dataset."""
+    if df.empty:
+        raise ValueError("Cannot save an empty dataset.")
+
+    missing_count = df.isna().sum().sum()
+
+    if missing_count > 0:
+        raise ValueError(
+            f"Cannot save dataset: {missing_count} missing values remain."
+        )
+
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     df.to_csv(OUTPUT_PATH, index=False)
 
     print(f"\nProcessed dataset saved to: {OUTPUT_PATH}")
-
-
+    print(f"Final dataset shape: {df.shape}")
+    print(f"Remaining missing values: {missing_count}")
 def main():
     """Run the complete preprocessing pipeline."""
     print("=" * 55)
